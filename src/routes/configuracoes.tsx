@@ -258,7 +258,7 @@ function SettingsPage() {
   return (
     <AppShell title="Configurações" subtitle="Integrações e vínculos">
       <MetaSyncWarning failure={meta.failure} />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <section className="panel p-4">
           <div className="mb-3 flex items-center gap-2">
             <KeyRound className="size-4 text-muted-foreground" />

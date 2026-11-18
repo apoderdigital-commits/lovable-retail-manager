@@ -53,7 +53,6 @@ export function useMetaSync({ enabled, days = 30, automatic = true }: { enabled:
     onSuccess: (r) => {
       if (!r.result.ok) {
         qc.setQueryData(["meta-sync-failure"], r.result);
-        if (!r.silent) toast.warning(r.result.message);
         return;
       }
       qc.setQueryData(["meta-sync-failure"], null);
