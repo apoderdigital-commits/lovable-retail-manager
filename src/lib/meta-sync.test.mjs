@@ -1,6 +1,5 @@
-/// <reference types="bun" />
 import { describe, expect, test } from "bun:test";
-import { metaSyncFailure } from "./meta-sync";
+import { metaSyncFailure } from "./meta-sync.ts";
 
 describe("Meta connection failures", () => {
   test("legacy expired-token response is recoverable", () => {
