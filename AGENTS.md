@@ -8,3 +8,5 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Meta synchronization callers share a recoverable result flow; expired provider credentials must preserve existing reports instead of throwing a page-level error.

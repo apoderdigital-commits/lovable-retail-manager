@@ -1,3 +1,4 @@
+import { MetaSyncWarning } from "@/components/meta-sync-warning";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -157,6 +158,7 @@ function FinancePage() {
         ) : null
       }
     >
+      <MetaSyncWarning failure={meta.failure} />
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <div className="space-y-1.5">
           <Label className="text-xs">De</Label>

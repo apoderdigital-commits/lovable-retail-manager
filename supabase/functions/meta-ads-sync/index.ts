@@ -108,6 +108,14 @@ Deno.serve(async (req) => {
     const payload = await res.json();
 
     if (!res.ok) {
+      // Expired provider credentials are recoverable integration state, not
+      // a failed application request. Never expose the token or provider URL.
+      if (payload?.error?.code === 190) {
+        return json({
+          code: "META_AUTH_EXPIRED",
+          error: "A conexão com o Meta expirou. Atualize o token em Configurações.",
+        });
+      }
       const msg = payload?.error?.message ?? "Falha ao consultar o Meta";
       return json({ error: msg }, 400);
     }

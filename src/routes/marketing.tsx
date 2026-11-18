@@ -1,8 +1,8 @@
+import { MetaSyncWarning } from "@/components/meta-sync-warning";
 import { createFileRoute } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { TrendingUp, Sprout, RefreshCw } from "lucide-react";
-import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useMetaSync } from "@/hooks/use-meta-sync";
 import { AppShell } from "@/components/AppShell";
@@ -81,7 +81,6 @@ const mult = (v: number) => `${v.toFixed(2)}×`;
 type MetaStatus = { configured: boolean };
 
 function MarketingPage() {
-  const qc = useQueryClient();
   const [from, setFrom] = useState(firstOfMonth);
   const [to, setTo] = useState(today);
 
@@ -96,36 +95,11 @@ function MarketingPage() {
 
   // mesma sincronização de /configuracoes — aqui é onde o desempenho das
   // ofertas é olhado no dia a dia, então o botão vem junto
-  const sync = useMutation({
-    mutationFn: async () => {
-      const { data, error } = await supabase.functions.invoke("meta-ads-sync", {
-        body: { days: 30 },
-      });
-      if (error) {
-        let detail = error.message;
-        const res = (error as { context?: Response }).context;
-        if (res?.json) {
-          try {
-            const body = await res.json();
-            if (body?.error) detail = body.error;
-          } catch {
-            // corpo não era JSON
-          }
-        }
-        throw new Error(detail);
-      }
-      return data as { campaigns: number; days: number };
-    },
-    onSuccess: (r) => {
-      toast.success(`${r.campaigns} campanha(s) sincronizada(s)`);
-      qc.invalidateQueries({ queryKey: ["ad-campaigns"] });
-      qc.invalidateQueries({ queryKey: ["marketing"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  const meta = useMetaSync({ enabled: true, automatic: true });
+  const sync = meta.sync;
 
   // sincroniza sozinho ao abrir quando o último dado do Meta está velho
-  useMetaSync({ enabled: true });
+
 
   const { data: rows = [] } = useQuery({
     queryKey: ["marketing", "offers", from, to],
@@ -212,6 +186,7 @@ function MarketingPage() {
 
   return (
     <AppShell title="Marketing" subtitle="Gasto das campanhas acompanhadas cruzado com as vendas">
+      <MetaSyncWarning failure={meta.failure} />
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <div className="space-y-1.5">
           <Label className="text-xs">De</Label>
@@ -224,7 +199,7 @@ function MarketingPage() {
         <Button
           variant="outline"
           disabled={!metaStatus?.configured || sync.isPending}
-          onClick={() => sync.mutate()}
+          onClick={() => sync.mutate({})}
         >
           <RefreshCw className={`mr-2 size-4 ${sync.isPending ? "animate-spin" : ""}`} />
           Sincronizar 30 dias

@@ -1,3 +1,5 @@
+import { MetaSyncWarning } from "@/components/meta-sync-warning";
+import { useMetaSync } from "@/hooks/use-meta-sync";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -126,39 +128,16 @@ function SettingsPage() {
     },
     onSuccess: () => {
       toast.success("Credenciais salvas");
+      qc.setQueryData(["meta-sync-failure"], null);
+      sync.reset();
       setToken("");
       qc.invalidateQueries({ queryKey: ["meta-status"] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const sync = useMutation({
-    mutationFn: async () => {
-      const { data, error } = await supabase.functions.invoke("meta-ads-sync", {
-        body: { days: 30 },
-      });
-      if (error) {
-        let detail = error.message;
-        const res = (error as { context?: Response }).context;
-        if (res?.json) {
-          try {
-            const body = await res.json();
-            if (body?.error) detail = body.error;
-          } catch {
-            // corpo não era JSON
-          }
-        }
-        throw new Error(detail);
-      }
-      return data as { campaigns: number; days: number };
-    },
-    onSuccess: (r) => {
-      toast.success(`${r.campaigns} campanha(s) sincronizada(s)`);
-      qc.invalidateQueries({ queryKey: ["ad-campaigns"] });
-      qc.invalidateQueries({ queryKey: ["marketing"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+  const meta = useMetaSync({ enabled: isAdmin, automatic: false });
+  const sync = meta.sync;
 
   // a oferta de cada venda já sai da quantidade x valor no PDV; aqui só
   // se escolhe quais campanhas entram na conta de Marketing
@@ -278,12 +257,13 @@ function SettingsPage() {
 
   return (
     <AppShell title="Configurações" subtitle="Integrações e vínculos">
+      <MetaSyncWarning failure={meta.failure} />
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="panel p-4">
           <div className="mb-3 flex items-center gap-2">
             <KeyRound className="size-4 text-muted-foreground" />
             <h2 className="text-sm font-semibold">Meta Ads</h2>
-            {status?.configured && (
+            {status?.configured && !meta.failure?.needsReconnect && (
               <Badge className="ml-auto border-transparent bg-success text-success-foreground">
                 <Check className="mr-1 size-3" /> Conectado
               </Badge>
@@ -318,7 +298,7 @@ function SettingsPage() {
               <p className="text-xs text-muted-foreground">
                 O token entra e não sai: nem esta tela consegue lê-lo depois de salvo. Para trocar,
                 cole um novo. Use token de usuário de sistema com permissão <code>ads_read</code>,
-                que não expira.
+                com a validade apropriada; ele também pode ser revogado pelo Meta.
               </p>
             </div>
 
@@ -329,7 +309,7 @@ function SettingsPage() {
               <Button
                 variant="outline"
                 disabled={!status?.configured || sync.isPending}
-                onClick={() => sync.mutate()}
+                onClick={() => sync.mutate({})}
               >
                 <RefreshCw className={`mr-2 size-4 ${sync.isPending ? "animate-spin" : ""}`} />
                 Sincronizar 30 dias
