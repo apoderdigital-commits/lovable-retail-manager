@@ -33,7 +33,28 @@ type ProofRow = {
   routes: { date: string; courier_id: string };
 };
 
-type Filter = "all" | "entregador" | "maquina";
+type Filter = "all" | "entregador" | "maquina" | "crédito" | "débito" | "dinheiro" | "pago";
+
+const FILTERS: [Filter, string][] = [
+  ["all", "Todas"],
+  ["entregador", "Pix entregador"],
+  ["maquina", "Pix máquina"],
+  ["crédito", "Cartão crédito"],
+  ["débito", "Cartão débito"],
+  ["dinheiro", "Espécie"],
+  ["pago", "Pago na loja"],
+];
+
+// pagamento dividido entra nas duas formas; pedido pago no lançamento não
+// passou dinheiro pela mão do motoboy, então só aparece em "Pago na loja"
+const matches = (r: ProofRow, f: Filter) => {
+  if (f === "all") return true;
+  if (f === "pago") return !!r.paid_at;
+  if (r.paid_at) return false;
+  const methods = [r.payment_method, r.payment_method_2].filter(Boolean) as string[];
+  if (f === "entregador" || f === "maquina") return methods.includes("pix") && r.pix_to === f;
+  return methods.includes(f);
+};
 
 const PIX_LABEL = { maquina: "pix máquina", entregador: "pix entregador" } as const;
 
@@ -73,7 +94,7 @@ export function DeliveryProofs({
     },
   });
 
-  const shown = rows.filter((r) => filter === "all" || r.pix_to === filter);
+  const shown = rows.filter((r) => matches(r, filter));
 
   const open = async (r: ProofRow) => {
     if (!r.proof_url) return;
@@ -92,24 +113,23 @@ export function DeliveryProofs({
     <section className="panel mt-4 overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
         <h2 className="text-sm font-semibold">Comprovantes das entregas</h2>
-        <div className="flex gap-1">
-          {(
-            [
-              ["all", "Todas"],
-              ["entregador", "Pix entregador"],
-              ["maquina", "Pix máquina"],
-            ] as [Filter, string][]
-          ).map(([v, label]) => (
-            <Button
-              key={v}
-              size="sm"
-              variant={filter === v ? "default" : "outline"}
-              className="h-8"
-              onClick={() => setFilter(v)}
-            >
-              {label}
-            </Button>
-          ))}
+        <div className="flex flex-wrap gap-1">
+          {FILTERS.map(([v, label]) => {
+            const n = rows.filter((r) => matches(r, v)).length;
+            // "Pago na loja" só aparece quando tem algum no período
+            if (v === "pago" && n === 0 && filter !== "pago") return null;
+            return (
+              <Button
+                key={v}
+                size="sm"
+                variant={filter === v ? "default" : "outline"}
+                className="h-8"
+                onClick={() => setFilter(v)}
+              >
+                {label} <span className="ml-1 opacity-70">{n}</span>
+              </Button>
+            );
+          })}
         </div>
       </header>
 
@@ -179,7 +199,7 @@ export function DeliveryProofs({
           {shown.length === 0 && !isLoading && (
             <TableRow>
               <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
-                Nenhuma entrega no período.
+                {filter === "all" ? "Nenhuma entrega no período." : "Nenhuma entrega com essa forma de pagamento no período."}
               </TableCell>
             </TableRow>
           )}

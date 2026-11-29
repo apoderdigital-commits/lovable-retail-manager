@@ -6,6 +6,7 @@ import {
   Ban,
   Banknote,
   CreditCard,
+  ListFilter,
   MessageSquare,
   Printer,
   QrCode,
@@ -14,6 +15,7 @@ import {
   Store,
   Truck,
   User,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -50,6 +52,7 @@ import { ReceiptSheet } from "@/components/receipt/ReceiptSheet";
 import { ExchangeDialog, type ExchangeSale } from "@/components/exchange-dialog";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { useAuth } from "@/hooks/useAuth";
+import type { Database } from "@/integrations/supabase/types";
 
 export const Route = createFileRoute("/vendas")({
   head: () => ({
@@ -72,6 +75,82 @@ function weekStartISO(today: string) {
   return addDaysISO(today, dow === 0 ? -6 : 1 - dow);
 }
 
+type Status = Database["public"]["Enums"]["order_status"];
+
+const STATUS_OPTIONS: { value: Status; label: string }[] = [
+  { value: "new", label: "Novo" },
+  { value: "picked", label: "Separado" },
+  { value: "on_route", label: "Em rota" },
+  { value: "delivered", label: "Entregue" },
+  { value: "scheduled", label: "Agendado" },
+  { value: "not_delivered", label: "Não entregue" },
+  { value: "cancelled", label: "Cancelada" },
+];
+const NOT_CANCELLED = STATUS_OPTIONS.map((o) => o.value).filter((v) => v !== "cancelled");
+
+const KIND_OPTIONS = [
+  { value: "balcao", label: "Balcão" },
+  { value: "entrega", label: "Entrega" },
+];
+
+const PAYMENT_OPTIONS = [
+  { value: "dinheiro", label: "Dinheiro" },
+  { value: "pix", label: "Pix" },
+  { value: "débito", label: "Cartão débito" },
+  { value: "crédito", label: "Cartão crédito" },
+  { value: "boleto", label: "Boleto" },
+];
+
+type Filters = {
+  seller: string | null; // vendedor logado (não admin) só vê as dele
+  sellers: string[];
+  statuses: string[];
+  kinds: string[];
+  payments: string[];
+};
+
+// Todos os filtros valem juntos (E): vendedor X + Cancelada = só as canceladas
+// do vendedor X. Dentro do mesmo filtro, marcar vários vale "um ou outro".
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function applyFilters<Q extends { eq: any; in: any; is: any; not: any; or: any }>(q: Q, f: Filters): Q {
+  if (f.seller) q = q.eq("seller_id", f.seller);
+  else if (f.sellers.length > 0) q = q.in("seller_id", f.sellers);
+  if (f.statuses.length > 0) q = q.in("status", f.statuses);
+  // marcar balcão e entrega juntos é o mesmo que não filtrar
+  if (f.kinds.length === 1) {
+    q = f.kinds[0] === "entrega" ? q.not("delivery_address", "is", null) : q.is("delivery_address", null);
+  }
+  // pagamento dividido: entra se qualquer uma das duas formas bater
+  if (f.payments.length > 0) {
+    const list = f.payments.map((p) => `"${p}"`).join(",");
+    q = q.or(`payment_method.in.(${list}),payment_method_2.in.(${list})`);
+  }
+  return q;
+}
+
+// O Supabase devolve no máximo 1000 linhas por consulta. Antes a lista parava
+// nas 300 mais recentes e o resumo do mês contava só o que estava nelas — por
+// isso o número de vendas não batia com o Painel. Aqui busca página por página.
+async function fetchAll<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+): Promise<T[]> {
+  const size = 1000;
+  const out: T[] = [];
+  for (let from = 0; ; from += size) {
+    const { data, error } = await page(from, from + size - 1);
+    if (error) throw error;
+    out.push(...(data ?? []));
+    if (!data || data.length < size) return out;
+  }
+}
+
+// lista grande de ids não cabe numa URL só: consulta em lotes
+async function inChunks<T>(ids: string[], run: (chunk: string[]) => Promise<T[]>): Promise<T[]> {
+  const out: T[] = [];
+  for (let i = 0; i < ids.length; i += 150) out.push(...(await run(ids.slice(i, i + 150))));
+  return out;
+}
+
 function paymentIcon(method: string) {
   const m = method.toLowerCase();
   if (m === "dinheiro") return Banknote;
@@ -87,32 +166,69 @@ function SalesHistoryPage() {
   const onlyMine = !isAdmin && user ? user.id : null;
   const [term, setTerm] = useState("");
   const [sellerFilter, setSellerFilter] = useState<string[]>([]);
-  const [day, setDay] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [kindFilter, setKindFilter] = useState<string[]>([]);
+  const [paymentFilter, setPaymentFilter] = useState<string[]>([]);
+  // período da lista: começa no mês corrente, pra lista e resumo baterem
+  const [from, setFrom] = useState(monthStartISO());
+  const [to, setTo] = useState(todayISO());
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [printingId, setPrintingId] = useState<string | null>(null);
   const [exchanging, setExchanging] = useState<ExchangeSale | null>(null);
 
-  // sem filtro de dia: últimas 300, pra navegação rápida do dia a dia. Com
-  // dia marcado, busca o dia inteiro sem limite — senão um dia antigo
-  // podia sumir da lista só por estar fora das 300 mais recentes.
+  const filters: Filters = {
+    seller: onlyMine,
+    sellers: sellerFilter,
+    statuses: statusFilter,
+    kinds: kindFilter,
+    payments: paymentFilter,
+  };
+  const hasFilters =
+    sellerFilter.length + statusFilter.length + kindFilter.length + paymentFilter.length > 0;
+  const clearFilters = () => {
+    setSellerFilter([]);
+    setStatusFilter([]);
+    setKindFilter([]);
+    setPaymentFilter([]);
+  };
+
+  // lista: o período inteiro, sem corte, com todos os filtros aplicados no banco
   const { data: sales = [], isLoading } = useQuery({
-    queryKey: ["sales-history", day, onlyMine, sellerFilter],
-    queryFn: async () => {
-      let q = supabase
-        .from("sales")
-        .select("*, customers(name, phone, customer_type)")
-        .order("created_at", { ascending: false });
-      if (onlyMine) q = q.eq("seller_id", onlyMine);
-      // vendedor filtrado vai pro banco: as 300 passam a ser só dele, senão o
-      // resumo do mês dele saía cortado pelas vendas dos outros
-      else if (sellerFilter.length > 0) q = q.in("seller_id", sellerFilter);
-      q = day
-        ? q.gte("created_at", dayStart(day)).lte("created_at", dayEnd(day))
-        : q.limit(300);
-      const { data, error } = await q;
-      if (error) throw error;
-      return data;
+    queryKey: ["sales-history", from, to, filters],
+    queryFn: () =>
+      fetchAll((a, b) => {
+        let q = supabase
+          .from("sales")
+          .select("*, customers(name, phone, customer_type)")
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(a, b);
+        if (from) q = q.gte("created_at", dayStart(from));
+        if (to) q = q.lte("created_at", dayEnd(to));
+        return applyFilters(q, filters);
+      }),
+  });
+
+  // resumo (Hoje/Ontem/Semana/Mês): consulta própria, independente do período
+  // da lista. Segue os filtros; sem filtro de situação, vale a regra do
+  // faturamento (cancelada não conta).
+  const { data: summaryRows = [] } = useQuery({
+    queryKey: ["sales-history-summary", filters],
+    queryFn: () => {
+      const today = todayISO();
+      const start = [weekStartISO(today), monthStartISO(), addDaysISO(today, -1)].sort()[0]!;
+      return fetchAll((a, b) => {
+        let q = supabase
+          .from("sales")
+          .select("total, created_at")
+          .gte("created_at", dayStart(start))
+          .order("id")
+          .range(a, b);
+        q = applyFilters(q, filters);
+        if (statusFilter.length === 0) q = q.in("status", NOT_CANCELLED);
+        return q;
+      });
     },
   });
 
@@ -122,13 +238,16 @@ function SalesHistoryPage() {
     queryKey: ["sales-history-item-counts", saleIds],
     enabled: saleIds.length > 0,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("sale_items")
-        .select("sale_id")
-        .in("sale_id", saleIds);
-      if (error) throw error;
+      const rows = await inChunks(saleIds, async (chunk) => {
+        const { data, error } = await supabase
+          .from("sale_items")
+          .select("sale_id")
+          .in("sale_id", chunk);
+        if (error) throw error;
+        return data;
+      });
       const map = new Map<string, number>();
-      for (const row of data) map.set(row.sale_id, (map.get(row.sale_id) ?? 0) + 1);
+      for (const row of rows) map.set(row.sale_id, (map.get(row.sale_id) ?? 0) + 1);
       return map;
     },
   });
@@ -138,15 +257,18 @@ function SalesHistoryPage() {
     queryKey: ["sale-exchanges", saleIds],
     enabled: saleIds.length > 0,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("sale_exchanges" as never)
-        .select("sale_id, kind, returned_name, returned_qty, given_name, given_qty, difference, created_at")
-        .in("sale_id", saleIds)
-        .order("created_at");
-      if (error) throw error;
+      const data = await inChunks(saleIds, async (chunk) => {
+        const { data, error } = await supabase
+          .from("sale_exchanges" as never)
+          .select("sale_id, kind, returned_name, returned_qty, given_name, given_qty, difference, created_at")
+          .in("sale_id", chunk)
+          .order("created_at");
+        if (error) throw error;
+        return (data ?? []) as unknown[];
+      });
       const KIND: Record<string, string> = { troca: "Troca", defeito: "Defeito", fragrancia: "Fragrância" };
       const map = new Map<string, string[]>();
-      for (const e of (data ?? []) as {
+      for (const e of data as {
         sale_id: string;
         kind: string;
         returned_name: string;
@@ -194,6 +316,7 @@ function SalesHistoryPage() {
       setCancelling(null);
       setReason("");
       qc.invalidateQueries({ queryKey: ["sales-history"] });
+      qc.invalidateQueries({ queryKey: ["sales-history-summary"] });
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["products"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
@@ -208,16 +331,16 @@ function SalesHistoryPage() {
     label: p.full_name || p.email || "—",
   }));
 
-  const bySeller = (s: (typeof sales)[number]) =>
-    sellerFilter.length === 0 || (!!s.seller_id && sellerFilter.includes(s.seller_id));
-
   const filtered = sales.filter((s) => {
-    if (!bySeller(s)) return false;
     if (!term.trim()) return true;
     const name = s.customers?.name ?? "";
     const phone = s.customers?.phone ?? "";
     return `${name} ${phone} ${s.sale_number}`.toLowerCase().includes(term.toLowerCase());
   });
+  const cancelledCount = filtered.filter((s) => s.status === "cancelled").length;
+  const filteredTotal = filtered
+    .filter((s) => s.status !== "cancelled")
+    .reduce((acc, s) => acc + Number(s.total), 0);
 
   const summary = useMemo(() => {
     const today = todayISO();
@@ -227,12 +350,10 @@ function SalesHistoryPage() {
     const weekStart = at(weekStartISO(today));
     const monthStart = at(monthStartISO());
 
-    // resumo segue o filtro de vendedor (não a busca por cliente)
-    const bucket = (from: Date, to: Date) => {
-      const list = sales.filter((s) => {
-        if (s.status === "cancelled" || !bySeller(s)) return false;
+    const bucket = (a: Date, b: Date) => {
+      const list = summaryRows.filter((s) => {
         const t = new Date(s.created_at);
-        return t >= from && t < to;
+        return t >= a && t < b;
       });
       return { count: list.length, total: list.reduce((acc, s) => acc + Number(s.total), 0) };
     };
@@ -243,13 +364,20 @@ function SalesHistoryPage() {
       semana: bucket(weekStart, tomorrowStart),
       mes: bucket(monthStart, tomorrowStart),
     };
-  }, [sales, sellerFilter]);
+  }, [summaryRows]);
+
+  // o número de cima conta tudo que está na lista; as canceladas aparecem
+  // separadas pra ficar claro por que difere do resumo e do Painel
+  const subtitle = isLoading
+    ? "Carregando..."
+    : `${filtered.length} venda(s) na lista` +
+      (cancelledCount > 0 && statusFilter.length !== 1
+        ? ` · ${filtered.length - cancelledCount} válida(s), ${cancelledCount} cancelada(s)`
+        : "") +
+      (cancelledCount < filtered.length ? ` · ${brl(filteredTotal)}` : "");
 
   return (
-    <AppShell
-      title="Histórico de Vendas"
-      subtitle={isLoading ? "Carregando..." : `${filtered.length} venda(s)`}
-    >
+    <AppShell title="Histórico de Vendas" subtitle={subtitle}>
       <div className="panel overflow-hidden">
         <div className="flex flex-wrap gap-x-6 gap-y-2 border-b border-border bg-muted/40 px-4 py-3 text-sm">
           <SummaryStat label="Hoje" count={summary.hoje.count} total={summary.hoje.total} />
@@ -278,15 +406,64 @@ function SalesHistoryPage() {
               icon={<User className="size-3.5" />}
             />
           )}
-          <input
-            type="date"
-            className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
-            value={day}
-            onChange={(e) => setDay(e.target.value)}
+          <MultiSelect
+            options={STATUS_OPTIONS}
+            selected={statusFilter}
+            onChange={setStatusFilter}
+            placeholder="Situação"
+            allLabel="Todas as situações"
+            icon={<ListFilter className="size-3.5" />}
           />
-          {day && (
-            <Button variant="ghost" size="sm" className="h-9" onClick={() => setDay("")}>
-              Limpar dia
+          <MultiSelect
+            options={KIND_OPTIONS}
+            selected={kindFilter}
+            onChange={setKindFilter}
+            placeholder="Tipo"
+            allLabel="Balcão e entrega"
+            icon={<Store className="size-3.5" />}
+          />
+          <MultiSelect
+            options={PAYMENT_OPTIONS}
+            selected={paymentFilter}
+            onChange={setPaymentFilter}
+            placeholder="Pagamento"
+            allLabel="Todas as formas"
+            icon={<CreditCard className="size-3.5" />}
+          />
+          {hasFilters && (
+            <Button variant="ghost" size="sm" className="h-9 gap-1" onClick={clearFilters}>
+              <X className="size-3.5" /> Limpar filtros
+            </Button>
+          )}
+          <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <span>De</span>
+            <input
+              type="date"
+              className="h-9 rounded-md border border-input bg-transparent px-2 text-sm text-foreground"
+              value={from}
+              max={to || undefined}
+              onChange={(e) => setFrom(e.target.value)}
+            />
+            <span>até</span>
+            <input
+              type="date"
+              className="h-9 rounded-md border border-input bg-transparent px-2 text-sm text-foreground"
+              value={to}
+              min={from || undefined}
+              onChange={(e) => setTo(e.target.value)}
+            />
+          </div>
+          {(from !== monthStartISO() || to !== todayISO()) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-9"
+              onClick={() => {
+                setFrom(monthStartISO());
+                setTo(todayISO());
+              }}
+            >
+              Este mês
             </Button>
           )}
         </div>
