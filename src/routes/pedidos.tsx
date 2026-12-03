@@ -25,7 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { brl, dateBr, dayBr } from "@/lib/format";
+import { addDaysISO, brl, dateBr, dayBr, dayEnd, dayStart, monthStartISO, todayISO } from "@/lib/format";
 import { ReceiptSheet } from "@/components/receipt/ReceiptSheet";
 import { PrintSettingsDialog } from "@/components/print-settings-dialog";
 import { MultiSelect } from "@/components/ui/multi-select";
@@ -65,11 +65,29 @@ function StatusBadge({ status }: { status: Status }) {
   return <Badge className={`border-transparent ${s.className}`}>{s.label}</Badge>;
 }
 
+// O Supabase devolve no máximo 1000 linhas por consulta: busca página por página
+// pra mostrar todos os pedidos do período, sem corte.
+async function fetchAll<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+): Promise<T[]> {
+  const size = 1000;
+  const out: T[] = [];
+  for (let from = 0; ; from += size) {
+    const { data, error } = await page(from, from + size - 1);
+    if (error) throw error;
+    out.push(...(data ?? []));
+    if (!data || data.length < size) return out;
+  }
+}
+
 function OrdersPage() {
   const qc = useQueryClient();
   const { isAdmin, user } = useAuth();
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [term, setTerm] = useState("");
+  // período da lista: começa no mês corrente; antes eram só os 200 mais recentes
+  const [from, setFrom] = useState(monthStartISO());
+  const [to, setTo] = useState(todayISO());
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -80,16 +98,19 @@ function OrdersPage() {
   const [tracking, setTracking] = useState("");
 
   const { data: orders = [], isLoading } = useQuery({
-    queryKey: ["orders"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("sales")
-        .select("*, customers(name, customer_type)")
-        .order("created_at", { ascending: false })
-        .limit(200);
-      if (error) throw error;
-      return data;
-    },
+    queryKey: ["orders", from, to],
+    queryFn: () =>
+      fetchAll((a, b) => {
+        let q = supabase
+          .from("sales")
+          .select("*, customers(name, customer_type)")
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(a, b);
+        if (from) q = q.gte("created_at", dayStart(from));
+        if (to) q = q.lte("created_at", dayEnd(to));
+        return q;
+      }),
   });
 
   const transition = useMutation({
@@ -165,6 +186,45 @@ function OrdersPage() {
             allLabel="Todos os status"
             icon={<ListFilter className="size-3.5" />}
           />
+          <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <span>De</span>
+            <input
+              type="date"
+              className="h-9 rounded-md border border-input bg-transparent px-2 text-sm text-foreground"
+              value={from}
+              max={to || undefined}
+              onChange={(e) => setFrom(e.target.value)}
+            />
+            <span>até</span>
+            <input
+              type="date"
+              className="h-9 rounded-md border border-input bg-transparent px-2 text-sm text-foreground"
+              value={to}
+              min={from || undefined}
+              onChange={(e) => setTo(e.target.value)}
+            />
+          </div>
+          <div className="flex items-center gap-1">
+            {[
+              { label: "Hoje", from: todayISO(), to: todayISO() },
+              { label: "Ontem", from: addDaysISO(todayISO(), -1), to: addDaysISO(todayISO(), -1) },
+              { label: "7 dias", from: addDaysISO(todayISO(), -6), to: todayISO() },
+              { label: "Este mês", from: monthStartISO(), to: todayISO() },
+            ].map((p) => (
+              <Button
+                key={p.label}
+                variant={from === p.from && to === p.to ? "secondary" : "ghost"}
+                size="sm"
+                className="h-9"
+                onClick={() => {
+                  setFrom(p.from);
+                  setTo(p.to);
+                }}
+              >
+                {p.label}
+              </Button>
+            ))}
+          </div>
         </div>
         <Table>
           <TableHeader>
