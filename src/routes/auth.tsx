@@ -94,6 +94,10 @@ function AuthPage() {
             submit();
           }}
         >
+          <div className="mb-6 flex items-center gap-2.5 lg:hidden">
+            <Logo size="size-12" />
+            <span className="font-display text-lg font-semibold">Vieira Perfumes</span>
+          </div>
           <h1 className="font-display text-2xl font-semibold">Acesso à loja</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Entre com sua conta. Sem acesso? Peça ao administrador da loja.

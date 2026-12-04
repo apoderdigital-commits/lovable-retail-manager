@@ -23,7 +23,7 @@ import {
 import { useAuth, ROLE_LABEL } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import logoAsset from "@/assets/logo-vieira.png.asset.json";
+import logoUrl from "@/assets/logo-vieira.png";
 
 const nav = [
   { to: "/", label: "Painel", icon: LayoutDashboard, access: "staff" },
@@ -48,10 +48,6 @@ const nav = [
 // a única rota que um entregador puro alcança
 const COURIER_HOME = "/entregador";
 
-/**
- * Logo da marca. Cai no ícone genérico se o arquivo não existir, para a
- * tela não quebrar enquanto a imagem não estiver em public/.
- */
 export function Logo({ size = "size-9" }: { size?: string }) {
   const [broken, setBroken] = useState(false);
 
@@ -67,7 +63,7 @@ export function Logo({ size = "size-9" }: { size?: string }) {
 
   return (
     <img
-      src={logoAsset.url}
+      src={logoUrl}
       alt="Vieira Perfumes"
       className={`${size} shrink-0 rounded-lg object-contain`}
       onError={() => setBroken(true)}
