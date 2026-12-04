@@ -4,7 +4,7 @@ import { ShoppingCart, TriangleAlert } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, Metric, StockBadge } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
-import { brl, dateTime, dayStart, monthStartISO, todayISO } from "@/lib/format";
+import { addDaysISO, brl, dateTime, dayStart, monthStartISO, todayISO } from "@/lib/format";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -25,57 +25,35 @@ export const Route = createFileRoute("/")({
 });
 
 function Dashboard() {
-  const { data } = useQuery({
+  const { data, isError, isFetching, refetch } = useQuery({
     queryKey: ["dashboard"],
     queryFn: async () => {
-      // início do dia e do mês em Recife, não no fuso do aparelho
-      const startOfDay = dayStart(todayISO());
-      const startOfMonth = dayStart(monthStartISO());
-
-      // faturamento segue a regra do Histórico de Vendas: venda cancelada
-      // não conta. Os itens vendidos seguem a mesma regra, via status da venda.
-      const [today, month, products, recent, itemsToday] = await Promise.all([
-        supabase
-          .from("sales")
-          .select("total")
-          .neq("status", "cancelled")
-          .gte("created_at", startOfDay),
-        supabase
-          .from("sales")
-          .select("total")
-          .neq("status", "cancelled")
-          .gte("created_at", startOfMonth),
-        supabase.from("products").select("*").order("stock", { ascending: true }),
+      const today = todayISO();
+      const [metrics, recent] = await Promise.all([
+        supabase.rpc("dashboard_metrics", {
+          p_day_start: dayStart(today),
+          p_month_start: dayStart(monthStartISO()),
+          p_day_end: dayStart(addDaysISO(today, 1)),
+        }).single(),
         supabase
           .from("sales")
           .select("id, sale_number, total, payment_method, status, created_at, customers(name)")
           .order("created_at", { ascending: false })
           .limit(8),
-        supabase
-          .from("sale_items")
-          .select("product_id, quantity, sales!inner(status)")
-          .neq("sales.status", "cancelled")
-          .gte("created_at", startOfDay),
       ]);
-
-      const todayRows = today.data ?? [];
-      const monthRows = month.data ?? [];
-      const allProducts = products.data ?? [];
-      const itemsTodayRows = itemsToday.data ?? [];
+      if (metrics.error) throw metrics.error;
+      if (recent.error) throw recent.error;
+      if (!metrics.data) throw new Error("Indicadores do painel indisponíveis.");
 
       return {
-        todayTotal: todayRows.reduce((s, r) => s + Number(r.total), 0),
-        todayCount: todayRows.length,
-        monthTotal: monthRows.reduce((s, r) => s + Number(r.total), 0),
-        productCount: allProducts.length,
-        lowStock: allProducts.filter((p) => p.stock <= p.min_stock),
-        stockValue: allProducts.reduce((s, p) => s + Number(p.price) * p.stock, 0),
-        recent: recent.data ?? [],
-        // "itens vendidos" conta cada unidade (uma venda de 3 perfumes
-        // iguais soma 3); "produtos diferentes" conta SKUs distintos —
-        // números bem diferentes numa loja que vende em kit
-        itemsSoldToday: itemsTodayRows.reduce((s, r) => s + r.quantity, 0),
-        distinctProductsToday: new Set(itemsTodayRows.map((r) => r.product_id)).size,
+        ...metrics.data,
+        lowStock: metrics.data.low_stock as {
+          id: string;
+          name: string;
+          stock: number;
+          min_stock: number;
+        }[],
+        recent: recent.data,
       };
     },
   });
@@ -92,26 +70,41 @@ function Dashboard() {
         </Button>
       }
     >
+      {isError && (
+        <div role="alert" className="panel mb-4 flex flex-wrap items-center justify-between gap-3 p-4">
+          <p>
+            {data
+              ? "Não foi possível atualizar o painel. Exibindo a última consulta."
+              : "Não foi possível carregar os dados do painel."}
+          </p>
+          <Button variant="outline" disabled={isFetching} onClick={() => void refetch()}>
+            Tentar novamente
+          </Button>
+        </div>
+      )}
+      {!data && !isError && (
+        <p role="status" className="mb-4 text-sm text-muted-foreground">Carregando indicadores…</p>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <Metric
           label="Vendas hoje"
-          value={brl(data?.todayTotal ?? 0)}
-          hint={`${data?.todayCount ?? 0} venda(s) registrada(s)`}
+          value={data ? brl(data.today_total) : "—"}
+          hint={data ? `${data.today_count} venda(s) registrada(s)` : ""}
         />
-        <Metric label="Faturamento do mês" value={brl(data?.monthTotal ?? 0)} tone="accent" />
+        <Metric label="Faturamento do mês" value={data ? brl(data.month_total) : "—"} tone="accent" />
         <Metric
           label="Itens vendidos hoje"
-          value={String(data?.itemsSoldToday ?? 0)}
-          hint={`em ${data?.distinctProductsToday ?? 0} produto(s) diferente(s)`}
+          value={data ? String(data.items_sold_today) : "—"}
+          hint={data ? `em ${data.distinct_products_today} produto(s) diferente(s)` : ""}
         />
         <Metric
           label="Produtos cadastrados"
-          value={String(data?.productCount ?? 0)}
-          hint={`Estoque avaliado em ${brl(data?.stockValue ?? 0)}`}
+          value={data ? String(data.product_count) : "—"}
+          hint={data ? `Estoque avaliado em ${brl(data.stock_value)}` : ""}
         />
         <Metric
           label="Alertas de estoque"
-          value={String(data?.lowStock.length ?? 0)}
+          value={data ? String(data.low_stock_count) : "—"}
           hint="Itens no mínimo ou zerados"
           tone="warning"
         />

@@ -146,8 +146,9 @@ async function fetchAll<T>(
 
 // lista grande de ids não cabe numa URL só: consulta em lotes
 async function inChunks<T>(ids: string[], run: (chunk: string[]) => Promise<T[]>): Promise<T[]> {
+  const size = 25;
   const out: T[] = [];
-  for (let i = 0; i < ids.length; i += 150) out.push(...(await run(ids.slice(i, i + 150))));
+  for (let i = 0; i < ids.length; i += size) out.push(...(await run(ids.slice(i, i + size))));
   return out;
 }
 
@@ -234,18 +235,18 @@ function SalesHistoryPage() {
 
   const saleIds = useMemo(() => sales.map((s) => s.id), [sales]);
 
-  const { data: itemCounts = new Map<string, number>() } = useQuery({
+  const itemsQuery = useQuery({
     queryKey: ["sales-history-item-counts", saleIds],
     enabled: saleIds.length > 0,
     queryFn: async () => {
-      const rows = await inChunks(saleIds, async (chunk) => {
-        const { data, error } = await supabase
+      const rows = await inChunks(saleIds, (chunk) =>
+        fetchAll((from, to) => supabase
           .from("sale_items")
           .select("sale_id")
-          .in("sale_id", chunk);
-        if (error) throw error;
-        return data;
-      });
+          .in("sale_id", chunk)
+          .order("id")
+          .range(from, to)),
+      );
       const map = new Map<string, number>();
       for (const row of rows) map.set(row.sale_id, (map.get(row.sale_id) ?? 0) + 1);
       return map;
@@ -253,19 +254,19 @@ function SalesHistoryPage() {
   });
 
   // trocas já feitas, pra marcar a venda e mostrar o registro no hover
-  const { data: exchanges = new Map<string, string[]>() } = useQuery({
+  const exchangesQuery = useQuery({
     queryKey: ["sale-exchanges", saleIds],
     enabled: saleIds.length > 0,
     queryFn: async () => {
-      const data = await inChunks(saleIds, async (chunk) => {
-        const { data, error } = await supabase
-          .from("sale_exchanges" as never)
+      const data = await inChunks(saleIds, (chunk) =>
+        fetchAll((from, to) => supabase
+          .from("sale_exchanges")
           .select("sale_id, kind, returned_name, returned_qty, given_name, given_qty, difference, created_at")
           .in("sale_id", chunk)
-          .order("created_at");
-        if (error) throw error;
-        return (data ?? []) as unknown[];
-      });
+          .order("created_at")
+          .order("id")
+          .range(from, to)),
+      );
       const KIND: Record<string, string> = { troca: "Troca", defeito: "Defeito", fragrancia: "Fragrância" };
       const map = new Map<string, string[]>();
       for (const e of data as {
@@ -378,6 +379,21 @@ function SalesHistoryPage() {
 
   return (
     <AppShell title="Histórico de Vendas" subtitle={subtitle}>
+      {(itemsQuery.isError || exchangesQuery.isError) && (
+        <div role="alert" className="panel mb-4 flex flex-wrap items-center justify-between gap-3 p-4">
+          <p>Não foi possível atualizar os itens ou as trocas das vendas.</p>
+          <Button
+            variant="outline"
+            disabled={itemsQuery.isFetching || exchangesQuery.isFetching}
+            onClick={() => {
+              if (itemsQuery.isError) void itemsQuery.refetch();
+              if (exchangesQuery.isError) void exchangesQuery.refetch();
+            }}
+          >
+            Tentar novamente
+          </Button>
+        </div>
+      )}
       <div className="panel overflow-hidden">
         <div className="flex flex-wrap gap-x-6 gap-y-2 border-b border-border bg-muted/40 px-4 py-3 text-sm">
           <SummaryStat label="Hoje" count={summary.hoje.count} total={summary.hoje.total} />
@@ -495,7 +511,8 @@ function SalesHistoryPage() {
                 (balcao
                   ? isAdmin || s.seller_id === user?.id
                   : isAdmin && s.status !== "delivered");
-              const items = itemCounts.get(s.id) ?? 0;
+              const items = itemsQuery.data ? (itemsQuery.data.get(s.id) ?? 0) : null;
+              const exchanges = exchangesQuery.data?.get(s.id);
 
               return (
                 <TableRow key={s.id} className={cancelled ? "opacity-50" : undefined}>
@@ -506,11 +523,11 @@ function SalesHistoryPage() {
                         Cancelada
                       </Badge>
                     )}
-                    {exchanges.has(s.id) && (
+                    {exchanges && (
                       <Badge
                         variant="secondary"
                         className="ml-2 align-middle text-[10px]"
-                        title={exchanges.get(s.id)!.join("\n")}
+                        title={exchanges.join("\n")}
                       >
                         Troca
                       </Badge>
@@ -527,7 +544,7 @@ function SalesHistoryPage() {
                     {s.seller_id ? (sellerMap.get(s.seller_id) ?? "—") : "—"}
                   </TableCell>
                   <TableCell className="text-muted-foreground">
-                    {items} {items === 1 ? "item" : "itens"}
+                    {items === null ? "—" : `${items} ${items === 1 ? "item" : "itens"}`}
                   </TableCell>
                   <TableCell className="text-right">
                     <span className="inline-flex items-center justify-end gap-1.5 font-medium">

@@ -1043,6 +1043,20 @@ export type Database = {
         Returns: boolean
       }
       customer_stats: { Args: { p_customer: string }; Returns: Json }
+      dashboard_metrics: {
+        Args: { p_day_end: string; p_day_start: string; p_month_start: string }
+        Returns: {
+          distinct_products_today: number
+          items_sold_today: number
+          low_stock: Json
+          low_stock_count: number
+          month_total: number
+          product_count: number
+          stock_value: number
+          today_count: number
+          today_total: number
+        }[]
+      }
       delivery_quote: {
         Args: { p_city: string; p_neighborhood: string }
         Returns: {
