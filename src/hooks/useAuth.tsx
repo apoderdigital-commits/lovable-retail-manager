@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { definirLogado } from "@/lib/log-erros";
 
 import type { Database } from "@/integrations/supabase/types";
 
@@ -50,6 +51,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const userId = session?.user?.id ?? null;
+
+  useEffect(() => definirLogado(!!userId), [userId]);
 
   useEffect(() => {
     if (!userId) {

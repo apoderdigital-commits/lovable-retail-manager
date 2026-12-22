@@ -140,7 +140,13 @@ Deno.serve(async (req) => {
     return json({ error: "Ação desconhecida" }, 400);
   } catch (e) {
     if (e instanceof Aviso) return json({ error: e.message }, 400);
-    console.error("whatsapp", e instanceof Error ? e.message : "erro");
+    const motivo = e instanceof Error ? e.message : "erro";
+    console.error("whatsapp", motivo);
+    await admin.rpc("log_server_error", {
+      p_tela: "/integracoes",
+      p_acao: "Conexão do WhatsApp",
+      p_detalhe: motivo,
+    });
     return json({ error: "Não foi possível concluir. Tente de novo." }, 500);
   }
 });

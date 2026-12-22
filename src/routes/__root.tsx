@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { anotarErro, ligarLog } from "@/lib/log-erros";
 import { AuthProvider } from "@/hooks/useAuth";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -43,6 +44,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    anotarErro({ tipo: "erro", acao: "A tela quebrou", detalhe: String(error?.message ?? error) });
   }, [error]);
 
   return (
@@ -124,6 +126,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   notFoundComponent: NotFoundComponent,
   errorComponent: ErrorComponent,
 });
+
+// antes de qualquer chamada ao banco, para medir desde o login (só no navegador)
+ligarLog();
 
 function RootShell({ children }: { children: ReactNode }) {
   return (

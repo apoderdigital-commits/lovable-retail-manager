@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   ShoppingCart,
+  TriangleAlert,
   Truck,
   Users,
   Wallet,
@@ -83,6 +84,7 @@ const GRUPOS: Grupo[] = [
       { to: "/usuarios", label: "Usuários", icon: ShieldCheck, access: "admin" },
       { to: "/integracoes", label: "Integrações", icon: Plug, access: "admin" },
       { to: "/configuracoes", label: "Configurações", icon: Settings, access: "admin" },
+      { to: "/log-de-erros", label: "Log de erros", icon: TriangleAlert, access: "admin" },
     ],
   },
 ];

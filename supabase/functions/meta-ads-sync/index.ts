@@ -110,6 +110,14 @@ Deno.serve(async (req) => {
     if (!res.ok) {
       // Expired provider credentials are recoverable integration state, not
       // a failed application request. Never expose the token or provider URL.
+      await admin.rpc("log_server_error", {
+        p_tela: "/marketing",
+        p_acao: "Sincronizar Meta Ads",
+        // a Meta às vezes repete o token na mensagem
+        p_detalhe: String(payload?.error?.message ?? `A Meta respondeu ${res.status}`)
+          .replace(/EAA\w+/g, "[token]")
+          .slice(0, 300),
+      });
       if (payload?.error?.code === 190) {
         return json({
           code: "META_AUTH_EXPIRED",
