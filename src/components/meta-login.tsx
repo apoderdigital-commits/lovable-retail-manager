@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Facebook } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { chamarFuncao } from "@/lib/funcao";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 
@@ -14,18 +14,7 @@ type Estado = {
   expira_em?: string | null;
 };
 
-async function chamar<T>(body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke("meta-login", { body });
-  if (error) {
-    const response = (error as { context?: Response }).context;
-    const detalhe = await response
-      ?.clone?.()
-      .json()
-      .catch(() => null);
-    throw new Error(detalhe?.error ?? "Não foi possível falar com o servidor. Tente de novo.");
-  }
-  return data as T;
-}
+const chamar = <T,>(body: Record<string, unknown>) => chamarFuncao<T>("meta-login", body);
 
 /** Login com o Facebook: conecta o Meta Ads sem precisar colar token. */
 export function MetaLogin({ onConnected }: { onConnected: () => void }) {

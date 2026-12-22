@@ -9,7 +9,7 @@ export function MetaSyncWarning({ failure }: { failure: Extract<MetaSyncResult, 
     <div role="status" className="mb-4 flex flex-wrap items-center gap-3 border-l-2 border-warning bg-warning/10 p-3 text-sm">
       <TriangleAlert className="size-4 shrink-0 text-warning" />
       <p className="min-w-0 flex-1">{failure.message}</p>
-      {failure.needsReconnect && <Button asChild variant="outline" size="sm"><Link to="/configuracoes">Configurações Meta</Link></Button>}
+      {failure.needsReconnect && <Button asChild variant="outline" size="sm"><Link to="/integracoes">Abrir Integrações</Link></Button>}
     </div>
   );
 }

@@ -1,10 +1,7 @@
-import { MetaLogin } from "@/components/meta-login";
-import { MetaSyncWarning } from "@/components/meta-sync-warning";
-import { useMetaSync } from "@/hooks/use-meta-sync";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { KeyRound, RefreshCw, Lock, Check, Link2, MessageCircle, Tags, Percent } from "lucide-react";
+import { Lock, Link2, MessageCircle, Tags, Percent } from "lucide-react";
 import { INSTALLMENTS, type FeeRow } from "@/lib/fees";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { toast } from "sonner";
@@ -13,7 +10,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,18 +18,11 @@ export const Route = createFileRoute("/configuracoes")({
   head: () => ({
     meta: [
       { title: "Configurações — Vieira Perfumes" },
-      { name: "description", content: "Integração com o Meta Ads e campanhas acompanhadas." },
+      { name: "description", content: "Campanhas acompanhadas, taxas, ofertas e recompra." },
     ],
   }),
   component: SettingsPage,
 });
-
-type Status = {
-  configured: boolean;
-  ad_account_id?: string | null;
-  token_tail?: string | null;
-  updated_at?: string | null;
-};
 
 /** types.ts ainda não conhece essa coluna — foi criada na mesma migração deste CRM. */
 type Offer = {
@@ -50,34 +39,12 @@ type Offer = {
 /** types.ts ainda não conhece as tabelas/funções novas do CRM (mesma migração do repurchase_days). */
 const db = supabase as unknown as SupabaseClient;
 
-type CrmStatus = {
-  configured: boolean;
-  evolution_api_url?: string | null;
-  evolution_instance?: string | null;
-  followup_message?: string | null;
-  key_tail?: string | null;
-  updated_at?: string | null;
-};
+type CrmStatus = { followup_message?: string | null };
 
 function SettingsPage() {
   const { isAdmin } = useAuth();
   const qc = useQueryClient();
-  const [account, setAccount] = useState("");
-  const [token, setToken] = useState("");
-  const [evolutionUrl, setEvolutionUrl] = useState("");
-  const [evolutionInstance, setEvolutionInstance] = useState("");
-  const [evolutionKey, setEvolutionKey] = useState("");
   const [followupMessage, setFollowupMessage] = useState("");
-
-  const { data: status } = useQuery({
-    queryKey: ["meta-status"],
-    enabled: isAdmin,
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("meta_settings_status");
-      if (error) throw error;
-      return data as Status;
-    },
-  });
 
   const { data: crmStatus } = useQuery({
     queryKey: ["crm-status"],
@@ -89,13 +56,8 @@ function SettingsPage() {
     },
   });
 
-  // url/instância/mensagem não são segredo, então voltam pra tela pra
-  // editar sem precisar redigitar — só a api key fica sempre em branco
   useEffect(() => {
-    if (!crmStatus) return;
-    setEvolutionUrl(crmStatus.evolution_api_url ?? "");
-    setEvolutionInstance(crmStatus.evolution_instance ?? "");
-    setFollowupMessage(crmStatus.followup_message ?? "");
+    if (crmStatus) setFollowupMessage(crmStatus.followup_message ?? "");
   }, [crmStatus]);
 
   const { data: offers = [] } = useQuery({
@@ -115,30 +77,6 @@ function SettingsPage() {
       return data;
     },
   });
-
-  const save = useMutation({
-    mutationFn: async () => {
-      if (!token.trim() && !status?.configured) throw new Error("Cole o token");
-      // a gravação vai por função: ela confere o papel admin por dentro,
-      // então a tabela não precisa de política de escrita nenhuma
-      const { error } = await supabase.rpc("save_meta_settings", {
-        p_account: account.trim() || status?.ad_account_id || "",
-        p_token: token.trim() || "",
-      });
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      toast.success("Credenciais salvas");
-      qc.setQueryData(["meta-sync-failure"], null);
-      sync.reset();
-      setToken("");
-      qc.invalidateQueries({ queryKey: ["meta-status"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
-  const meta = useMetaSync({ enabled: isAdmin, automatic: false });
-  const sync = meta.sync;
 
   // a oferta de cada venda já sai da quantidade x valor no PDV; aqui só
   // se escolhe quais campanhas entram na conta de Marketing
@@ -160,16 +98,12 @@ function SettingsPage() {
   const saveCrm = useMutation({
     mutationFn: async () => {
       const { error } = await db.rpc("save_crm_settings", {
-        p_evolution_api_url: evolutionUrl.trim() || null,
-        p_evolution_instance: evolutionInstance.trim() || null,
-        p_evolution_api_key: evolutionKey.trim() || null,
         p_followup_message: followupMessage,
       });
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("Configurações do CRM salvas");
-      setEvolutionKey("");
+      toast.success("Mensagem salva");
       qc.invalidateQueries({ queryKey: ["crm-status"] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -249,7 +183,7 @@ function SettingsPage() {
           <Lock className="mx-auto mb-2 size-6 text-muted-foreground" />
           <p className="text-sm font-medium">Área restrita</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Só administradores alteram as integrações.
+            Só administradores alteram as configurações.
           </p>
         </div>
       </AppShell>
@@ -257,76 +191,9 @@ function SettingsPage() {
   }
 
   return (
-    <AppShell title="Configurações" subtitle="Integrações e vínculos">
-      <MetaSyncWarning failure={meta.failure} />
+    <AppShell title="Configurações" subtitle="Campanhas, taxas, ofertas e recompra">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section className="panel p-4">
-          <div className="mb-3 flex items-center gap-2">
-            <KeyRound className="size-4 text-muted-foreground" />
-            <h2 className="text-sm font-semibold">Meta Ads</h2>
-            {status?.configured && !meta.failure?.needsReconnect && (
-              <Badge className="ml-auto border-transparent bg-success text-success-foreground">
-                <Check className="mr-1 size-3" /> Conectado
-              </Badge>
-            )}
-          </div>
-
-          {status?.configured && (
-            <p className="mb-3 text-xs text-muted-foreground">
-              Token terminado em <code className="rounded bg-muted px-1">{status.token_tail}</code>
-              {status.updated_at &&
-                ` · atualizado em ${new Date(status.updated_at).toLocaleDateString("pt-BR", { timeZone: "America/Recife" })}`}
-            </p>
-          )}
-
-          <MetaLogin
-            onConnected={() => {
-              qc.setQueryData(["meta-sync-failure"], null);
-              sync.mutate({});
-            }}
-          />
-
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <Label>ID da conta de anúncios</Label>
-              <Input
-                placeholder={status?.ad_account_id ?? "act_1234567890"}
-                value={account}
-                onChange={(e) => setAccount(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Token de acesso</Label>
-              <Input
-                type="password"
-                placeholder={status?.configured ? "deixe vazio para manter o atual" : "cole aqui"}
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">
-                O token entra e não sai: nem esta tela consegue lê-lo depois de salvo. Para trocar,
-                cole um novo. Use token de usuário de sistema com permissão <code>ads_read</code>,
-                com a validade apropriada; ele também pode ser revogado pelo Meta.
-              </p>
-            </div>
-
-            <div className="flex gap-2">
-              <Button disabled={save.isPending} onClick={() => save.mutate()}>
-                Salvar
-              </Button>
-              <Button
-                variant="outline"
-                disabled={!status?.configured || sync.isPending}
-                onClick={() => sync.mutate({})}
-              >
-                <RefreshCw className={`mr-2 size-4 ${sync.isPending ? "animate-spin" : ""}`} />
-                Sincronizar 30 dias
-              </Button>
-            </div>
-          </div>
-        </section>
-
-        <section className="panel p-4">
+        <section className="panel p-4 lg:col-span-2">
           <div className="mb-3 flex items-center gap-2">
             <Link2 className="size-4 text-muted-foreground" />
             <h2 className="text-sm font-semibold">Campanhas acompanhadas</h2>
@@ -339,7 +206,7 @@ function SettingsPage() {
 
           {campaigns.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
-              Nenhuma campanha ainda. Salve as credenciais e sincronize para trazer a lista do Meta.
+              Nenhuma campanha ainda. Conecte o Meta em Integrações e sincronize para trazer a lista.
             </p>
           ) : (
             <div className="space-y-3">
@@ -437,52 +304,7 @@ function SettingsPage() {
           <div className="mb-3 flex items-center gap-2">
             <MessageCircle className="size-4 text-muted-foreground" />
             <h2 className="text-sm font-semibold">CRM — Follow-up de recompra</h2>
-            {crmStatus?.configured && (
-              <Badge className="ml-auto border-transparent bg-success text-success-foreground">
-                <Check className="mr-1 size-3" /> Conectado
-              </Badge>
-            )}
           </div>
-
-          {crmStatus?.configured && (
-            <p className="mb-3 text-xs text-muted-foreground">
-              Chave terminada em <code className="rounded bg-muted px-1">{crmStatus.key_tail}</code>
-              {crmStatus.updated_at &&
-                ` · atualizado em ${new Date(crmStatus.updated_at).toLocaleDateString("pt-BR", { timeZone: "America/Recife" })}`}
-            </p>
-          )}
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-3">
-              <div className="space-y-1.5">
-                <Label>URL da Evolution API</Label>
-                <Input
-                  placeholder="https://sua-instancia.exemplo.com"
-                  value={evolutionUrl}
-                  onChange={(e) => setEvolutionUrl(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Nome da instância</Label>
-                <Input
-                  placeholder="vieira-perfumes"
-                  value={evolutionInstance}
-                  onChange={(e) => setEvolutionInstance(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Chave da API</Label>
-                <Input
-                  type="password"
-                  placeholder={crmStatus?.configured ? "deixe vazio para manter a atual" : "cole aqui"}
-                  value={evolutionKey}
-                  onChange={(e) => setEvolutionKey(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">
-                  A chave entra e não sai: nem esta tela consegue lê-la depois de salva.
-                </p>
-              </div>
-            </div>
 
             <div className="space-y-1.5">
               <Label>Mensagem de follow-up</Label>
@@ -498,10 +320,9 @@ function SettingsPage() {
                 nome do cliente e o nome da oferta na hora de enviar.
               </p>
             </div>
-          </div>
 
           <Button className="mt-3" disabled={saveCrm.isPending} onClick={() => saveCrm.mutate()}>
-            Salvar configurações do CRM
+            Salvar mensagem
           </Button>
 
           <div className="mt-5 border-t border-border pt-4">

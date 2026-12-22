@@ -19,6 +19,7 @@ import { Route as EntregadorRouteImport } from './routes/entregador'
 import { Route as EntregasRouteImport } from './routes/entregas'
 import { Route as EntregasDashboardRouteImport } from './routes/entregas-dashboard'
 import { Route as FinanceiroRouteImport } from './routes/financeiro'
+import { Route as IntegracoesRouteImport } from './routes/integracoes'
 import { Route as MarketingRouteImport } from './routes/marketing'
 import { Route as PdvRouteImport } from './routes/pdv'
 import { Route as PedidosRouteImport } from './routes/pedidos'
@@ -78,6 +79,11 @@ const FinanceiroRoute = FinanceiroRouteImport.update({
   path: '/financeiro',
   getParentRoute: () => rootRouteImport,
 } as any)
+const IntegracoesRoute = IntegracoesRouteImport.update({
+  id: '/integracoes',
+  path: '/integracoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MarketingRoute = MarketingRouteImport.update({
   id: '/marketing',
   path: '/marketing',
@@ -130,6 +136,7 @@ export interface FileRoutesByFullPath {
   '/entregas': typeof EntregasRoute
   '/entregas-dashboard': typeof EntregasDashboardRoute
   '/financeiro': typeof FinanceiroRoute
+  '/integracoes': typeof IntegracoesRoute
   '/marketing': typeof MarketingRoute
   '/pdv': typeof PdvRoute
   '/pedidos': typeof PedidosRoute
@@ -150,6 +157,7 @@ export interface FileRoutesByTo {
   '/entregas': typeof EntregasRoute
   '/entregas-dashboard': typeof EntregasDashboardRoute
   '/financeiro': typeof FinanceiroRoute
+  '/integracoes': typeof IntegracoesRoute
   '/marketing': typeof MarketingRoute
   '/pdv': typeof PdvRoute
   '/pedidos': typeof PedidosRoute
@@ -171,6 +179,7 @@ export interface FileRoutesById {
   '/entregas': typeof EntregasRoute
   '/entregas-dashboard': typeof EntregasDashboardRoute
   '/financeiro': typeof FinanceiroRoute
+  '/integracoes': typeof IntegracoesRoute
   '/marketing': typeof MarketingRoute
   '/pdv': typeof PdvRoute
   '/pedidos': typeof PedidosRoute
@@ -193,6 +202,7 @@ export interface FileRouteTypes {
     | '/entregas'
     | '/entregas-dashboard'
     | '/financeiro'
+    | '/integracoes'
     | '/marketing'
     | '/pdv'
     | '/pedidos'
@@ -213,6 +223,7 @@ export interface FileRouteTypes {
     | '/entregas'
     | '/entregas-dashboard'
     | '/financeiro'
+    | '/integracoes'
     | '/marketing'
     | '/pdv'
     | '/pedidos'
@@ -233,6 +244,7 @@ export interface FileRouteTypes {
     | '/entregas'
     | '/entregas-dashboard'
     | '/financeiro'
+    | '/integracoes'
     | '/marketing'
     | '/pdv'
     | '/pedidos'
@@ -254,6 +266,7 @@ export interface RootRouteChildren {
   EntregasRoute: typeof EntregasRoute
   EntregasDashboardRoute: typeof EntregasDashboardRoute
   FinanceiroRoute: typeof FinanceiroRoute
+  IntegracoesRoute: typeof IntegracoesRoute
   MarketingRoute: typeof MarketingRoute
   PdvRoute: typeof PdvRoute
   PedidosRoute: typeof PedidosRoute
@@ -336,6 +349,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FinanceiroRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/integracoes': {
+      id: '/integracoes'
+      path: '/integracoes'
+      fullPath: '/integracoes'
+      preLoaderRoute: typeof IntegracoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/marketing': {
       id: '/marketing'
       path: '/marketing'
@@ -406,6 +426,7 @@ const rootRouteChildren: RootRouteChildren = {
   EntregasRoute: EntregasRoute,
   EntregasDashboardRoute: EntregasDashboardRoute,
   FinanceiroRoute: FinanceiroRoute,
+  IntegracoesRoute: IntegracoesRoute,
   MarketingRoute: MarketingRoute,
   PdvRoute: PdvRoute,
   PedidosRoute: PedidosRoute,

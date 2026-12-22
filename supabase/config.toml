@@ -13,3 +13,7 @@ verify_jwt = true
 # Login com o Facebook: a tela chama com a sessao do admin.
 [functions.meta-login]
 verify_jwt = true
+
+# Conexao do WhatsApp: so admin, conferido dentro da funcao.
+[functions.whatsapp]
+verify_jwt = true

@@ -1,49 +1,12 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import {
-  LayoutDashboard,
-  Package,
-  ShoppingCart,
-  Users,
-  BarChart3,
-  LogOut,
-  Store,
-  Receipt,
-  History,
-  Truck,
-  Gauge,
-  Radio,
-  Bike,
-  ShieldCheck,
-  Megaphone,
-  Wallet,
-  Settings,
-  Contact,
-} from "lucide-react";
+import { LogOut, Menu as MenuIcon, Store } from "lucide-react";
 import { useAuth, ROLE_LABEL } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { acessoDaRota, Menu, type Acesso } from "@/components/menu";
 import logoUrl from "@/assets/logo-vieira.png";
-
-const nav = [
-  { to: "/", label: "Painel", icon: LayoutDashboard, access: "staff" },
-  { to: "/pdv", label: "Nova venda", icon: ShoppingCart, access: "staff" },
-  { to: "/pedidos", label: "Pedidos", icon: Receipt, access: "staff" },
-  { to: "/vendas", label: "Histórico de vendas", icon: History, access: "staff" },
-  { to: "/entregas", label: "Entregas", icon: Truck, access: "staff" },
-  { to: "/entregas-dashboard", label: "Dashboard entregas", icon: Gauge, access: "staff" },
-  { to: "/rastreio", label: "Rastreio das entregas", icon: Radio, access: "staff" },
-  { to: "/entregador", label: "Minha rota", icon: Bike, access: "courier" },
-  { to: "/produtos", label: "Produtos", icon: Package, access: "staff" },
-  { to: "/clientes", label: "Clientes", icon: Users, access: "staff" },
-  { to: "/crm", label: "CRM", icon: Contact, access: "staff" },
-  // números da loja: só admin (vendedor não vê faturamento, gasto nem lucro)
-  { to: "/relatorios", label: "Relatórios", icon: BarChart3, access: "admin" },
-  { to: "/marketing", label: "Marketing", icon: Megaphone, access: "admin" },
-  { to: "/financeiro", label: "Financeiro", icon: Wallet, access: "admin" },
-  { to: "/usuarios", label: "Usuários", icon: ShieldCheck, access: "admin" },
-  { to: "/configuracoes", label: "Configurações", icon: Settings, access: "admin" },
-] as const;
 
 // a única rota que um entregador puro alcança
 const COURIER_HOME = "/entregador";
@@ -85,6 +48,7 @@ export function AppShell({
   const { user, loading, role, roles, isAdmin, isStaff, isCourier, fullName, signOut } = useAuth();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const [menuAberto, setMenuAberto] = useState(false);
 
   useEffect(() => {
     if (loading) return;
@@ -123,13 +87,12 @@ export function AppShell({
     );
   }
 
-  const allowed = (i: (typeof nav)[number]) =>
-    i.access === "admin" ? isAdmin : i.access === "staff" ? isStaff : isCourier || isAdmin;
-  const visible = nav.filter(allowed);
+  const pode = (acesso: Acesso) =>
+    acesso === "admin" ? isAdmin : acesso === "staff" ? isStaff : isCourier || isAdmin;
 
   // esconder do menu não basta: quem digitar o endereço também não entra
-  const current = nav.find((i) => i.to === pathname);
-  if (current && !allowed(current)) {
+  const acesso = acessoDaRota(pathname);
+  if (acesso && !pode(acesso)) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
         <p className="font-display text-lg font-semibold">Área restrita</p>
@@ -155,24 +118,8 @@ export function AppShell({
           <Logo />
           <span className="font-display text-lg font-semibold">Vieira Perfumes</span>
         </div>
-        <nav className="flex flex-1 flex-col gap-1">
-          {visible.map((item) => {
-            const active = pathname === item.to;
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${
-                  active
-                    ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
-                    : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60"
-                }`}
-              >
-                <item.icon className="size-4" />
-                {item.label}
-              </Link>
-            );
-          })}
+        <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto [scrollbar-color:var(--sidebar-accent)_transparent] [scrollbar-width:thin]">
+          <Menu pathname={pathname} pode={pode} />
         </nav>
         <div className="mt-4 rounded-lg bg-sidebar-accent/50 p-3">
           <p className="truncate text-sm font-medium">{fullName || user.email}</p>
@@ -194,6 +141,30 @@ export function AppShell({
         {/* no celular a barra lateral some, então quem está logado e o botão
             de sair vão para uma faixa no topo */}
         <div className="flex items-center gap-2 border-b border-border bg-sidebar px-4 py-2 text-sidebar-foreground md:hidden">
+          <Sheet open={menuAberto} onOpenChange={setMenuAberto}>
+            <SheetTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Abrir menu"
+                className="shrink-0 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              >
+                <MenuIcon className="size-5" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent
+              side="left"
+              aria-describedby={undefined}
+              className="flex w-72 flex-col border-sidebar-border bg-sidebar px-3 py-5 text-sidebar-foreground"
+            >
+              <SheetTitle className="flex items-center gap-2.5 px-2 text-sidebar-foreground">
+                <Logo /> Vieira Perfumes
+              </SheetTitle>
+              <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto [scrollbar-color:var(--sidebar-accent)_transparent] [scrollbar-width:thin]">
+                <Menu pathname={pathname} pode={pode} onNavigate={() => setMenuAberto(false)} />
+              </nav>
+            </SheetContent>
+          </Sheet>
           <Logo size="size-7" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{fullName || user.email}</p>
@@ -217,22 +188,6 @@ export function AppShell({
           <div className="flex items-center gap-2">{actions}</div>
         </header>
 
-        <nav className="flex gap-1 overflow-x-auto border-b border-border bg-card px-3 py-2 md:hidden">
-          {visible.map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              className={`whitespace-nowrap rounded-md px-3 py-1.5 text-xs ${
-                pathname === item.to
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground"
-              }`}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-
         <main className="flex-1 p-5">{children}</main>
       </div>
     </div>
@@ -255,7 +210,11 @@ export function Metric({
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
       <p
         className={`mt-2 font-display text-2xl font-semibold ${
-          tone === "warning" ? "text-warning" : tone === "accent" ? "text-accent" : "text-foreground"
+          tone === "warning"
+            ? "text-warning"
+            : tone === "accent"
+              ? "text-accent"
+              : "text-foreground"
         }`}
       >
         {value}

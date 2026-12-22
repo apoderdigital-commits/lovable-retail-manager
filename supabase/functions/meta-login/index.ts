@@ -1,6 +1,6 @@
 // "Entrar com o Facebook" para o Meta Ads, usando o aplicativo da KP.
 //
-// O Facebook devolve a pessoa para a tela de Configurações, e é a tela, com
+// O Facebook devolve a pessoa para a tela de Integrações, e é a tela, com
 // a sessão do admin, que chama esta função. Assim nenhuma rota fica aberta:
 // toda ação exige admin logado.
 //
