@@ -36,6 +36,8 @@ const RPC: Record<string, string> = {
   set_delivery_payment: "Registrar pagamento da entrega",
   register_exchange: "Registrar troca",
   save_meta_settings: "Salvar Meta Ads",
+  crm_open_chat: "Abrir conversa",
+  save_crm_ai_key: "Salvar chave da IA",
   save_crm_settings: "Salvar configurações do CRM",
   financial_summary: "Carregar financeiro",
 };
@@ -51,11 +53,18 @@ const TABELA: Record<string, string> = {
   profiles: "usuários",
   ad_campaigns: "campanhas",
   ad_insights: "resultados de anúncios",
-  crm_followups: "follow-ups",
+  crm_chats: "conversas",
+  crm_messages: "mensagens",
+  crm_deals: "cards da pipeline",
+  crm_stages: "etapas da pipeline",
+  crm_automations: "automações",
+  crm_jobs: "envios das automações",
+  crm_bot: "configuração do robô",
   stock_movements: "estoque",
 };
 const FUNCAO: Record<string, string> = {
   whatsapp: "Conexão do WhatsApp",
+  crm: "Servidor do CRM",
   "meta-ads-sync": "Sincronizar Meta Ads",
   "meta-login": "Login do Meta Ads",
   "admin-create-user": "Criar usuário",

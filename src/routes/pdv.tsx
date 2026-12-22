@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Minus,
   Plus,
@@ -37,6 +37,9 @@ import { CustomerPicker, type CreatedCustomer } from "@/components/customer-pick
 import { ReceiptSheet } from "@/components/receipt/ReceiptSheet";
 
 export const Route = createFileRoute("/pdv")({
+  // vem do Chat e da Pipeline com o cliente já escolhido
+  validateSearch: (s: Record<string, unknown>): { cliente?: string } =>
+    typeof s["cliente"] === "string" ? { cliente: s["cliente"] } : {},
   head: () => ({
     meta: [
       { title: "Nova venda — Vieira Perfumes" },
@@ -180,6 +183,19 @@ function PdvPage() {
     setNeighborhood(c?.neighborhood ?? "");
     setCity(c?.city ?? "");
   };
+
+  const { cliente: clienteDoLink } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  useEffect(() => {
+    const c = customers.find((x) => x.id === clienteDoLink);
+    if (!c) return;
+    setCustomerId(c.id);
+    setAddress(c.address ?? "");
+    setNeighborhood(c.neighborhood ?? "");
+    setCity(c.city ?? "");
+    // usado uma vez: a venda seguinte começa sem cliente
+    void navigate({ search: {}, replace: true });
+  }, [clienteDoLink, customers, navigate]);
 
   const filtered = useMemo(
     () =>

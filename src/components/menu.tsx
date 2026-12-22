@@ -3,14 +3,16 @@ import { useState } from "react";
 import {
   BarChart3,
   Bike,
+  Bot,
   ChevronDown,
-  Contact,
+  Columns3,
   Gauge,
   Headset,
   History,
   LayoutDashboard,
   LineChart,
   Megaphone,
+  MessagesSquare,
   Package,
   Plug,
   Radio,
@@ -26,6 +28,7 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
+import { useNaoLidas } from "@/lib/crm";
 
 export type Acesso = "staff" | "admin" | "courier";
 type Item = { to: string; label: string; icon: LucideIcon; access: Acesso };
@@ -50,7 +53,8 @@ const GRUPOS: Grupo[] = [
     label: "Atendimento",
     icon: Headset,
     itens: [
-      { to: "/crm", label: "CRM", icon: Contact, access: "staff" },
+      { to: "/chat", label: "Chat", icon: MessagesSquare, access: "staff" },
+      { to: "/pipeline", label: "Pipeline", icon: Columns3, access: "staff" },
       { to: "/clientes", label: "Clientes", icon: Users, access: "staff" },
     ],
   },
@@ -82,6 +86,7 @@ const GRUPOS: Grupo[] = [
     icon: Wrench,
     itens: [
       { to: "/usuarios", label: "Usuários", icon: ShieldCheck, access: "admin" },
+      { to: "/automacoes", label: "Automações", icon: Bot, access: "admin" },
       { to: "/integracoes", label: "Integrações", icon: Plug, access: "admin" },
       { to: "/configuracoes", label: "Configurações", icon: Settings, access: "admin" },
       { to: "/log-de-erros", label: "Log de erros", icon: TriangleAlert, access: "admin" },
@@ -121,6 +126,16 @@ export function Menu({
     return new Set([...lerAbertos(), ...(atual ? [atual] : [])]);
   });
 
+  const naoLidas = useNaoLidas(pode("staff"));
+  const aviso = naoLidas > 0 && (
+    <span
+      title="Conversas esperando resposta"
+      className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-success px-1.5 text-xs font-semibold text-success-foreground"
+    >
+      {naoLidas > 99 ? "99+" : naoLidas}
+    </span>
+  );
+
   const alternar = (id: string) => {
     const novo = new Set(abertos);
     if (!novo.delete(id)) novo.add(id);
@@ -149,6 +164,7 @@ export function Menu({
       >
         {!dentro && <item.icon className="size-4" />}
         {item.label}
+        {item.to === "/chat" && aviso}
       </Link>
     );
   };
@@ -178,6 +194,7 @@ export function Menu({
             >
               <g.icon className="size-4" />
               <span className="flex-1">{g.label}</span>
+              {g.id === "atendimento" && !aberto && aviso}
               <ChevronDown
                 className={`size-4 opacity-60 transition-transform ${aberto ? "rotate-180" : ""}`}
               />

@@ -11,6 +11,8 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as AutomacoesRouteImport } from './routes/automacoes'
+import { Route as ChatRouteImport } from './routes/chat'
 import { Route as ClientesRouteImport } from './routes/clientes'
 import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
 import { Route as CrmRouteImport } from './routes/crm'
@@ -24,6 +26,7 @@ import { Route as LogDeErrosRouteImport } from './routes/log-de-erros'
 import { Route as MarketingRouteImport } from './routes/marketing'
 import { Route as PdvRouteImport } from './routes/pdv'
 import { Route as PedidosRouteImport } from './routes/pedidos'
+import { Route as PipelineRouteImport } from './routes/pipeline'
 import { Route as ProdutosRouteImport } from './routes/produtos'
 import { Route as RastreioRouteImport } from './routes/rastreio'
 import { Route as RelatoriosRouteImport } from './routes/relatorios'
@@ -38,6 +41,16 @@ const IndexRoute = IndexRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AutomacoesRoute = AutomacoesRouteImport.update({
+  id: '/automacoes',
+  path: '/automacoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChatRoute = ChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClientesRoute = ClientesRouteImport.update({
@@ -105,6 +118,11 @@ const PedidosRoute = PedidosRouteImport.update({
   path: '/pedidos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PipelineRoute = PipelineRouteImport.update({
+  id: '/pipeline',
+  path: '/pipeline',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProdutosRoute = ProdutosRouteImport.update({
   id: '/produtos',
   path: '/produtos',
@@ -134,6 +152,8 @@ const VendasRoute = VendasRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/automacoes': typeof AutomacoesRoute
+  '/chat': typeof ChatRoute
   '/clientes': typeof ClientesRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/crm': typeof CrmRoute
@@ -147,6 +167,7 @@ export interface FileRoutesByFullPath {
   '/marketing': typeof MarketingRoute
   '/pdv': typeof PdvRoute
   '/pedidos': typeof PedidosRoute
+  '/pipeline': typeof PipelineRoute
   '/produtos': typeof ProdutosRoute
   '/rastreio': typeof RastreioRoute
   '/relatorios': typeof RelatoriosRoute
@@ -156,6 +177,8 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/automacoes': typeof AutomacoesRoute
+  '/chat': typeof ChatRoute
   '/clientes': typeof ClientesRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/crm': typeof CrmRoute
@@ -169,6 +192,7 @@ export interface FileRoutesByTo {
   '/marketing': typeof MarketingRoute
   '/pdv': typeof PdvRoute
   '/pedidos': typeof PedidosRoute
+  '/pipeline': typeof PipelineRoute
   '/produtos': typeof ProdutosRoute
   '/rastreio': typeof RastreioRoute
   '/relatorios': typeof RelatoriosRoute
@@ -179,6 +203,8 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/automacoes': typeof AutomacoesRoute
+  '/chat': typeof ChatRoute
   '/clientes': typeof ClientesRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/crm': typeof CrmRoute
@@ -192,6 +218,7 @@ export interface FileRoutesById {
   '/marketing': typeof MarketingRoute
   '/pdv': typeof PdvRoute
   '/pedidos': typeof PedidosRoute
+  '/pipeline': typeof PipelineRoute
   '/produtos': typeof ProdutosRoute
   '/rastreio': typeof RastreioRoute
   '/relatorios': typeof RelatoriosRoute
@@ -203,6 +230,8 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/automacoes'
+    | '/chat'
     | '/clientes'
     | '/configuracoes'
     | '/crm'
@@ -216,6 +245,7 @@ export interface FileRouteTypes {
     | '/marketing'
     | '/pdv'
     | '/pedidos'
+    | '/pipeline'
     | '/produtos'
     | '/rastreio'
     | '/relatorios'
@@ -225,6 +255,8 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/automacoes'
+    | '/chat'
     | '/clientes'
     | '/configuracoes'
     | '/crm'
@@ -238,6 +270,7 @@ export interface FileRouteTypes {
     | '/marketing'
     | '/pdv'
     | '/pedidos'
+    | '/pipeline'
     | '/produtos'
     | '/rastreio'
     | '/relatorios'
@@ -247,6 +280,8 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/auth'
+    | '/automacoes'
+    | '/chat'
     | '/clientes'
     | '/configuracoes'
     | '/crm'
@@ -260,6 +295,7 @@ export interface FileRouteTypes {
     | '/marketing'
     | '/pdv'
     | '/pedidos'
+    | '/pipeline'
     | '/produtos'
     | '/rastreio'
     | '/relatorios'
@@ -270,6 +306,8 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRoute
+  AutomacoesRoute: typeof AutomacoesRoute
+  ChatRoute: typeof ChatRoute
   ClientesRoute: typeof ClientesRoute
   ConfiguracoesRoute: typeof ConfiguracoesRoute
   CrmRoute: typeof CrmRoute
@@ -283,6 +321,7 @@ export interface RootRouteChildren {
   MarketingRoute: typeof MarketingRoute
   PdvRoute: typeof PdvRoute
   PedidosRoute: typeof PedidosRoute
+  PipelineRoute: typeof PipelineRoute
   ProdutosRoute: typeof ProdutosRoute
   RastreioRoute: typeof RastreioRoute
   RelatoriosRoute: typeof RelatoriosRoute
@@ -304,6 +343,20 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/automacoes': {
+      id: '/automacoes'
+      path: '/automacoes'
+      fullPath: '/automacoes'
+      preLoaderRoute: typeof AutomacoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chat': {
+      id: '/chat'
+      path: '/chat'
+      fullPath: '/chat'
+      preLoaderRoute: typeof ChatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/clientes': {
@@ -397,6 +450,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PedidosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pipeline': {
+      id: '/pipeline'
+      path: '/pipeline'
+      fullPath: '/pipeline'
+      preLoaderRoute: typeof PipelineRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/produtos': {
       id: '/produtos'
       path: '/produtos'
@@ -438,6 +498,8 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRoute,
+  AutomacoesRoute: AutomacoesRoute,
+  ChatRoute: ChatRoute,
   ClientesRoute: ClientesRoute,
   ConfiguracoesRoute: ConfiguracoesRoute,
   CrmRoute: CrmRoute,
@@ -451,6 +513,7 @@ const rootRouteChildren: RootRouteChildren = {
   MarketingRoute: MarketingRoute,
   PdvRoute: PdvRoute,
   PedidosRoute: PedidosRoute,
+  PipelineRoute: PipelineRoute,
   ProdutosRoute: ProdutosRoute,
   RastreioRoute: RastreioRoute,
   RelatoriosRoute: RelatoriosRoute,

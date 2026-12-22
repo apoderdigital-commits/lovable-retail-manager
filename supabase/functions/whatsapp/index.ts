@@ -50,7 +50,9 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const { data: cfg, error: erroCfg } = await admin
       .from("crm_settings")
-      .select("evolution_api_url, evolution_instance, evolution_api_key")
+      .select(
+        "evolution_api_url, evolution_instance, evolution_api_key, webhook_secret, functions_url",
+      )
       .eq("id", "evolution")
       .maybeSingle();
     if (erroCfg) throw erroCfg;
@@ -116,6 +118,18 @@ Deno.serve(async (req) => {
         });
         if (!criada.ok) throw new Aviso("O servidor não conseguiu criar a conexão.");
       }
+      // antes do QR: a primeira mensagem ja chega no Chat
+      const gancho = await evo("POST", `/webhook/set/${nome}`, {
+        webhook: {
+          enabled: true,
+          url: `${cfg?.functions_url}/crm`,
+          headers: { "x-crm-secret": cfg?.webhook_secret },
+          byEvents: false,
+          base64: false,
+          events: ["MESSAGES_UPSERT", "MESSAGES_UPDATE"],
+        },
+      });
+      if (!gancho.ok) throw new Aviso("O servidor não aceitou ligar o Chat a esta conexão.");
       const r = await evo("GET", `/instance/connect/${nome}${numero ? `?number=${numero}` : ""}`);
       const qr = r.dados?.base64 ?? null;
       const codigo =

@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { Lock, Link2, MessageCircle, Tags, Percent } from "lucide-react";
+import { Lock, Link2, Tags, Percent } from "lucide-react";
 import { INSTALLMENTS, type FeeRow } from "@/lib/fees";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { toast } from "sonner";
@@ -12,13 +11,12 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 
 export const Route = createFileRoute("/configuracoes")({
   head: () => ({
     meta: [
       { title: "Configurações — Vieira Perfumes" },
-      { name: "description", content: "Campanhas acompanhadas, taxas, ofertas e recompra." },
+      { name: "description", content: "Campanhas acompanhadas, taxas e ofertas." },
     ],
   }),
   component: SettingsPage,
@@ -32,34 +30,15 @@ type Offer = {
   item_count: number;
   active: boolean;
   created_at: string;
-  repurchase_days: number | null;
   category_ids: string[] | null;
 };
 
-/** types.ts ainda não conhece as tabelas/funções novas do CRM (mesma migração do repurchase_days). */
+/** types.ts ainda não conhece as tabelas novas. */
 const db = supabase as unknown as SupabaseClient;
-
-type CrmStatus = { followup_message?: string | null };
 
 function SettingsPage() {
   const { isAdmin } = useAuth();
   const qc = useQueryClient();
-  const [followupMessage, setFollowupMessage] = useState("");
-
-  const { data: crmStatus } = useQuery({
-    queryKey: ["crm-status"],
-    enabled: isAdmin,
-    queryFn: async () => {
-      const { data, error } = await db.rpc("crm_settings_status");
-      if (error) throw error;
-      return data as CrmStatus;
-    },
-  });
-
-  useEffect(() => {
-    if (crmStatus) setFollowupMessage(crmStatus.followup_message ?? "");
-  }, [crmStatus]);
-
   const { data: offers = [] } = useQuery({
     queryKey: ["offers"],
     queryFn: async () => {
@@ -91,20 +70,6 @@ function SettingsPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ad-campaigns"] });
       qc.invalidateQueries({ queryKey: ["marketing"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
-  const saveCrm = useMutation({
-    mutationFn: async () => {
-      const { error } = await db.rpc("save_crm_settings", {
-        p_followup_message: followupMessage,
-      });
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      toast.success("Mensagem salva");
-      qc.invalidateQueries({ queryKey: ["crm-status"] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -165,17 +130,6 @@ function SettingsPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const updateRepurchaseDays = useMutation({
-    mutationFn: async ({ offerId, days }: { offerId: string; days: number | null }) => {
-      const { error } = await db.from("offers").update({ repurchase_days: days }).eq("id", offerId);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["offers"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
   if (!isAdmin) {
     return (
       <AppShell title="Configurações">
@@ -191,7 +145,7 @@ function SettingsPage() {
   }
 
   return (
-    <AppShell title="Configurações" subtitle="Campanhas, taxas, ofertas e recompra">
+    <AppShell title="Configurações" subtitle="Campanhas, taxas e ofertas">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <section className="panel p-4 lg:col-span-2">
           <div className="mb-3 flex items-center gap-2">
@@ -300,63 +254,6 @@ function SettingsPage() {
           </div>
         </section>
 
-        <section className="panel p-4 lg:col-span-2">
-          <div className="mb-3 flex items-center gap-2">
-            <MessageCircle className="size-4 text-muted-foreground" />
-            <h2 className="text-sm font-semibold">CRM — Follow-up de recompra</h2>
-          </div>
-
-            <div className="space-y-1.5">
-              <Label>Mensagem de follow-up</Label>
-              <Textarea
-                rows={7}
-                placeholder="Oi {{cliente}}! Faz um tempinho que você levou {{oferta}} com a gente, bora repor?"
-                value={followupMessage}
-                onChange={(e) => setFollowupMessage(e.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">
-                Use <code className="rounded bg-muted px-1">{"{{cliente}}"}</code> e{" "}
-                <code className="rounded bg-muted px-1">{"{{oferta}}"}</code> — são trocados pelo
-                nome do cliente e o nome da oferta na hora de enviar.
-              </p>
-            </div>
-
-          <Button className="mt-3" disabled={saveCrm.isPending} onClick={() => saveCrm.mutate()}>
-            Salvar mensagem
-          </Button>
-
-          <div className="mt-5 border-t border-border pt-4">
-            <p className="mb-1.5 text-sm font-medium">Dias para recompra, por oferta</p>
-            <p className="mb-3 text-xs text-muted-foreground">
-              Em branco, a oferta não entra no acompanhamento do CRM.
-            </p>
-            <div className="space-y-2">
-              {offers.map((o) => (
-                <div key={o.id} className="flex items-center gap-3">
-                  <span className="min-w-0 flex-1 truncate text-sm">{o.name}</span>
-                  <Input
-                    type="number"
-                    min={1}
-                    className="w-24"
-                    placeholder="dias"
-                    defaultValue={o.repurchase_days ?? ""}
-                    onBlur={(e) => {
-                      const raw = e.target.value.trim();
-                      const days = raw ? Number(raw) : null;
-                      if (days === o.repurchase_days) return;
-                      updateRepurchaseDays.mutate({ offerId: o.id, days });
-                    }}
-                  />
-                </div>
-              ))}
-              {offers.length === 0 && (
-                <p className="py-4 text-center text-sm text-muted-foreground">
-                  Nenhuma oferta cadastrada ainda.
-                </p>
-              )}
-            </div>
-          </div>
-        </section>
       </div>
     </AppShell>
   );

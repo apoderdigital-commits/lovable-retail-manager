@@ -17,3 +17,8 @@ verify_jwt = true
 # Conexao do WhatsApp: so admin, conferido dentro da funcao.
 [functions.whatsapp]
 verify_jwt = true
+
+# CRM: a Evolution e o relogio do banco chamam com segredo proprio; a tela,
+# com a sessao. As duas coisas sao conferidas dentro da funcao.
+[functions.crm]
+verify_jwt = false
