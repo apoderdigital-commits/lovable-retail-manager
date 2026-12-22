@@ -1,3 +1,4 @@
+import { MetaLogin } from "@/components/meta-login";
 import { MetaSyncWarning } from "@/components/meta-sync-warning";
 import { useMetaSync } from "@/hooks/use-meta-sync";
 import { createFileRoute } from "@tanstack/react-router";
@@ -277,6 +278,13 @@ function SettingsPage() {
                 ` · atualizado em ${new Date(status.updated_at).toLocaleDateString("pt-BR", { timeZone: "America/Recife" })}`}
             </p>
           )}
+
+          <MetaLogin
+            onConnected={() => {
+              qc.setQueryData(["meta-sync-failure"], null);
+              sync.mutate({});
+            }}
+          />
 
           <div className="space-y-3">
             <div className="space-y-1.5">

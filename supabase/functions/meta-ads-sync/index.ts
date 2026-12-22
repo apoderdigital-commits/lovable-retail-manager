@@ -113,7 +113,7 @@ Deno.serve(async (req) => {
       if (payload?.error?.code === 190) {
         return json({
           code: "META_AUTH_EXPIRED",
-          error: "A conexão com o Meta expirou. Atualize o token em Configurações.",
+          error: "A conexão com o Meta expirou. Entre de novo com o Facebook em Configurações.",
         });
       }
       const msg = payload?.error?.message ?? "Falha ao consultar o Meta";

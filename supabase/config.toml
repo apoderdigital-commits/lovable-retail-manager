@@ -9,3 +9,7 @@ verify_jwt = true
 # Mesma lógica: só admin redefine senha, conferido dentro da função.
 [functions.admin-set-password]
 verify_jwt = true
+
+# Login com o Facebook: a tela chama com a sessao do admin.
+[functions.meta-login]
+verify_jwt = true

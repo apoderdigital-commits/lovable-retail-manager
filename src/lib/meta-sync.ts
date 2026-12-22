@@ -12,7 +12,7 @@ export function metaSyncFailure(body: unknown): Extract<MetaSyncResult, { ok: fa
     ok: false,
     needsReconnect,
     message: needsReconnect
-      ? "A conexão com o Meta expirou. Atualize o token em Configurações. Os dados anteriores foram mantidos."
+      ? "A conexão com o Meta expirou. Entre de novo com o Facebook em Configurações. Os dados anteriores foram mantidos."
       : detail,
   };
 }
